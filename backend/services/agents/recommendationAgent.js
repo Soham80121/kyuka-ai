@@ -1,11 +1,8 @@
-const { Groq } = require("groq-sdk");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { GROQ_MODEL, getGroqClient } = require("../../utils/groqClient");
 
 exports.generateRecommendation = async (leaveRequest, policyContext) => {
   try {
+    const groq = getGroqClient();
     const systemPrompt = `You are an AI HR Leave Reviewer. Analyze the leave request using the provided HR policies.
 Return your response strictly in the following JSON format:
 {
@@ -30,7 +27,7 @@ Reason: ${leaveRequest.reason}
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      model: "qwen/qwen3.6-27b",
+      model: GROQ_MODEL,
       temperature: 0.2,
       response_format: { type: "json_object" },
     });

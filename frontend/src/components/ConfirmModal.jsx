@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 const ConfirmModal = ({ 
   isOpen,
@@ -12,7 +13,7 @@ const ConfirmModal = ({
 }) => {
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
       <div className="w-full max-w-md p-6 bg-white dark:bg-slate-900 rounded-2xl shadow-xl">
         <h3 className="text-lg font-bold text-slate-900 dark:text-darktext-primary">{title}</h3>
@@ -37,7 +38,8 @@ const ConfirmModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -2,6 +2,7 @@ const User = require("../models/User");
 const Policy = require("../models/Policy");
 const Stat = require("../models/Stat");
 const AIQuery = require("../models/AIQuery");
+const Leave = require("../models/Leave");
 
 exports.getStats = async (req, res) => {
   try {
@@ -128,8 +129,6 @@ exports.getEmployeeStats = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
-
-const Leave = require("../models/Leave");
 
 exports.getAlerts = async (req, res) => {
   try {

@@ -23,6 +23,7 @@ function Navbar() {
     navigate("/");
   };
   return (
+    <>
     <nav className="sticky top-0 z-50 bg-white dark:bg-slate-900/80 backdrop-blur-lg border-b border-gray-200 dark:border-slate-800 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-3 md:py-5 flex items-center justify-between">
 
@@ -112,7 +113,8 @@ function Navbar() {
 }
 
       </div>
-      
+    </nav>
+
       <ConfirmModal
         isOpen={isLogoutModalOpen}
         title="Logout"
@@ -121,7 +123,7 @@ function Navbar() {
         onCancel={() => setIsLogoutModalOpen(false)}
         confirmText="Logout"
       />
-    </nav>
+    </>
   );
 }
 

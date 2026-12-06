@@ -148,7 +148,10 @@ exports.getLeaves = async (req, res) => {
       return res.json(deduplicateLeaves(leaves));
     }
   } catch (error) {
-    console.error(error); res.status(500).json({ message: error.message, stack: error.stack });
+    console.error(error);
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Server error" : error.message,
+    });
   }
 };
 
@@ -211,7 +214,10 @@ exports.updateLeaveStatus = async (req, res) => {
 
     res.json(leave);
   } catch (error) {
-    console.error(error); res.status(500).json({ message: error.message, stack: error.stack });
+    console.error(error);
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Server error" : error.message,
+    });
   }
 };
 
@@ -245,7 +251,10 @@ exports.getHighWorkloadRiskLeaves = async (req, res) => {
     // Fallback (employee role is already blocked by restrictTo middleware, but just in case)
     return res.status(403).json({ message: "Forbidden" });
   } catch (error) {
-    console.error(error); res.status(500).json({ message: error.message, stack: error.stack });
+    console.error(error);
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Server error" : error.message,
+    });
   }
 };
 
@@ -296,7 +305,9 @@ exports.rerunAIForLeave = async (req, res) => {
     return res.json(leave);
   } catch (error) {
     console.error("Rerun AI Error:", error);
-    return console.error(error); res.status(500).json({ message: error.message, stack: error.stack });
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Server error" : error.message,
+    });
   }
 };
 

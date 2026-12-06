@@ -1,9 +1,10 @@
 import {
   EyeIcon,
+  ArrowDownTrayIcon,
   TrashIcon,
   DocumentTextIcon,
 } from "@heroicons/react/24/outline";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import ConfirmModal from "./ConfirmModal";
 import toast from "react-hot-toast";
 import SearchBar from "./SearchBar";
@@ -14,8 +15,24 @@ export default function PolicyTable({ refreshTrigger }) {
   const [policies, setPolicies] = useState([]);
   const [policyToDelete, setPolicyToDelete] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [loadingFileId, setLoadingFileId] = useState(null);
+  const activeBlobUrlsRef = useRef(new Set());
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const navigate = useNavigate();
+
+  const revokeBlobUrl = useCallback((url) => {
+    if (!url) return;
+    URL.revokeObjectURL(url);
+    activeBlobUrlsRef.current.delete(url);
+  }, []);
+
+  useEffect(() => {
+    const urls = activeBlobUrlsRef.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   const fetchPolicies = async () => {
     try {
@@ -29,6 +46,106 @@ export default function PolicyTable({ refreshTrigger }) {
   useEffect(() => {
     fetchPolicies();
   }, [refreshTrigger]);
+
+  const fetchAuthenticatedPdfBlob = async (policy) => {
+    const token = localStorage.getItem("token");
+    if (!token) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/login", { replace: true });
+      throw new Error("Authentication required. Please log in again.");
+    }
+
+    const baseUrl = (api.defaults.baseURL || "").replace(/\/$/, "");
+    const response = await fetch(`${baseUrl}/api/policies/${policy._id}/file`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (response.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      navigate("/login", { replace: true });
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    if (!response.ok) {
+      let message = "Failed to load policy PDF";
+      try {
+        const errData = await response.json();
+        if (errData?.message) message = errData.message;
+      } catch {
+        // Ignore non-JSON error body
+      }
+      throw new Error(message);
+    }
+
+    const blob = await response.blob();
+    const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    activeBlobUrlsRef.current.add(blobUrl);
+    return blobUrl;
+  };
+
+  const handleViewPolicy = async (policy) => {
+    if (loadingFileId === policy._id) return;
+    setLoadingFileId(policy._id);
+
+    // Open blank tab synchronously on user click to prevent popup blocking
+    const previewTab = window.open("", "_blank");
+    if (previewTab) {
+      previewTab.opener = null;
+    }
+
+    try {
+      const blobUrl = await fetchAuthenticatedPdfBlob(policy);
+      if (previewTab && !previewTab.closed) {
+        previewTab.location.href = blobUrl;
+      } else {
+        const opened = window.open(blobUrl, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          toast.error("Popup blocked. Use the download button to save the PDF.");
+          revokeBlobUrl(blobUrl);
+          return;
+        }
+      }
+
+      setTimeout(() => revokeBlobUrl(blobUrl), 60000);
+    } catch (error) {
+      if (previewTab && !previewTab.closed) {
+        previewTab.close();
+      }
+      toast.error(error.message || "Failed to open policy PDF");
+    } finally {
+      setLoadingFileId(null);
+    }
+  };
+
+  const handleDownloadPolicy = async (policy) => {
+    if (loadingFileId === policy._id) return;
+    setLoadingFileId(policy._id);
+
+    try {
+      const blobUrl = await fetchAuthenticatedPdfBlob(policy);
+      const rawName = policy.filename || `${policy.title || "policy"}.pdf`;
+      const downloadName = rawName.toLowerCase().endsWith(".pdf") ? rawName : `${rawName}.pdf`;
+
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = downloadName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => revokeBlobUrl(blobUrl), 1000);
+    } catch (error) {
+      toast.error(error.message || "Failed to download policy PDF");
+    } finally {
+      setLoadingFileId(null);
+    }
+  };
 
   const handleDelete = async () => {
     if (!policyToDelete) return;
@@ -74,11 +191,23 @@ export default function PolicyTable({ refreshTrigger }) {
                   <div className="flex justify-center gap-4">
                     <button
                       type="button"
-                      onClick={() => window.open(`/api/policies/${policy._id}/file`, "_blank", "noopener,noreferrer")}
-                      className="text-blue-600 hover:text-blue-800"
+                      onClick={() => handleViewPolicy(policy)}
+                      disabled={loadingFileId === policy._id}
+                      className="text-blue-600 hover:text-blue-800 disabled:opacity-50 transition"
                       aria-label={`View ${policy.title}`}
+                      title="View PDF"
                     >
                       <EyeIcon className="w-6 h-6" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPolicy(policy)}
+                      disabled={loadingFileId === policy._id}
+                      className="text-emerald-600 hover:text-emerald-800 disabled:opacity-50 transition"
+                      aria-label={`Download ${policy.title}`}
+                      title="Download PDF"
+                    >
+                      <ArrowDownTrayIcon className="w-6 h-6" />
                     </button>
                     {user.role === "admin" && (
                       <button onClick={() => setPolicyToDelete(policy)} className="text-red-600 hover:text-red-800" aria-label={`Delete ${policy.title}`}>

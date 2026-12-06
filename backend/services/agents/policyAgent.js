@@ -1,12 +1,9 @@
-const { Groq } = require("groq-sdk");
 const Policy = require("../../models/Policy");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { GROQ_MODEL, getGroqClient } = require("../../utils/groqClient");
 
 exports.analyzePolicy = async (leaveRequest) => {
   try {
+    const groq = getGroqClient();
     const policies = await Policy.find();
     if (!policies || policies.length === 0) return "No policies available.";
 
@@ -30,7 +27,7 @@ Reason: ${leaveRequest.reason}
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      model: "qwen/qwen3.6-27b",
+      model: GROQ_MODEL,
       temperature: 0.1,
     });
 

@@ -5,7 +5,8 @@
   "description": "Kyuka AI unified Vercel deployment",
   "scripts": {
     "build": "npm --prefix frontend ci && npm --prefix frontend run build",
-    "start": "node backend/local.js"
+    "start": "node backend/local.js",
+    "dev": "nodemon --watch backend --ext js,json backend/local.js"
   },
   "engines": {
     "node": ">=20"
@@ -23,5 +24,8 @@
     "mongoose": "^9.9.1",
     "multer": "^2.2.0",
     "pdf-parse": "^2.4.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }

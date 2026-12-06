@@ -7,14 +7,22 @@ const Notification = require("../models/Notification");
 // Login
 exports.login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    console.log("Email:", email);
-    console.log("Password entered:", password);
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required.",
+      });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      console.error("Auth configuration error: JWT_SECRET is not set.");
+      return res.status(500).json({
+        message: "Authentication service is not configured.",
+      });
+    }
 
     const user = await User.findOne({ email });
-
-    console.log("User from DB:", user);
 
     if (!user) {
       return res.status(404).json({
@@ -30,15 +38,11 @@ exports.login = async (req, res) => {
 
     const match = await bcrypt.compare(password, user.password);
 
- 
-
     if (!match) {
       return res.status(400).json({
         message: "Invalid credentials",
       });
     }
-
-
 
     const token = jwt.sign(
       {
@@ -52,25 +56,25 @@ exports.login = async (req, res) => {
       }
     );
 
-const { password: _, ...safeUser } = user.toObject();
+    const { password: _, ...safeUser } = user.toObject();
 
-// Create a login notification
-await Notification.create({
-  userId: user._id,
-  title: "New Login",
-  message: "Your account was recently logged into.",
-  type: "info"
-});
+    // Create a login notification
+    await Notification.create({
+      userId: user._id,
+      title: "New Login",
+      message: "Your account was recently logged into.",
+      type: "info",
+    });
 
-res.json({
-  message: "Login successful",
-  token,
-  user: safeUser,
-});
-
+    return res.json({
+      message: "Login successful",
+      token,
+      user: safeUser,
+    });
   } catch (error) {
-    res.status(500).json({
-      message: error.message,
+    console.error("Login error:", error.message);
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Unable to complete login." : error.message,
     });
   }
 };
@@ -82,8 +86,11 @@ exports.getProfile = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
-    res.json(user);
+    return res.json(user);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    console.error("Get profile error:", error.message);
+    return res.status(500).json({
+      message: process.env.NODE_ENV === "production" ? "Unable to fetch profile." : error.message,
+    });
   }
 };

@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -45,15 +46,40 @@ app.get("/api/health", (req, res) => {
 });
 
 // Vercel Cron invokes this endpoint using GET and supplies CRON_SECRET as a bearer token.
+// In local development without CRON_SECRET configured, allow manual invocation.
 app.get("/api/cron/reminders", async (req, res) => {
   const expected = process.env.CRON_SECRET;
-  const authorization = req.headers.authorization;
-  if (!expected || authorization !== `Bearer ${expected}`) {
-    return res.status(401).json({ message: "Unauthorized" });
+  const isProduction = Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
+
+  if (!expected && isProduction) {
+    return res.status(503).json({ message: "Cron secret is not configured." });
   }
 
-  await runReminderCheck();
-  return res.json({ success: true, message: "Reminder check completed." });
+  if (expected) {
+    const authorization = String(req.headers.authorization || "");
+    const expectedHeader = `Bearer ${expected}`;
+    const authBuf = Buffer.from(authorization, "utf8");
+    const expectedBuf = Buffer.from(expectedHeader, "utf8");
+
+    if (
+      authBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(authBuf, expectedBuf)
+    ) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+  }
+
+  try {
+    const result = await runReminderCheck();
+    return res.json({
+      success: true,
+      message: "Reminder check completed.",
+      ...(result && typeof result === "object" ? result : {}),
+    });
+  } catch (error) {
+    console.error("Cron reminder check failed:", error.message || error);
+    return res.status(500).json({ message: "Reminder check failed." });
+  }
 });
 
 app.get("/dashboard", auth, (req, res) => {

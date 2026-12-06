@@ -1,11 +1,8 @@
-const { Groq } = require("groq-sdk");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { GROQ_MODEL, getGroqClient } = require("../../utils/groqClient");
 
 exports.analyzeWorkload = async (leaveRequest, overlappingLeavesCount, departmentSize, department) => {
   try {
+    const groq = getGroqClient();
     const systemPrompt = `You are an AI Workload Risk Analyst for HR. Your job is to analyze the risk to business operations if a requested leave is approved.
 Return your response strictly in the following JSON format:
 {
@@ -26,7 +23,7 @@ Leave Request Duration: ${leaveRequest.startDate} to ${leaveRequest.endDate}
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      model: "qwen/qwen3.6-27b",
+      model: GROQ_MODEL,
       temperature: 0.1,
       response_format: { type: "json_object" },
     });

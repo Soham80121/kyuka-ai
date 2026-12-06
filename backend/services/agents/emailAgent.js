@@ -1,12 +1,9 @@
-const { Groq } = require("groq-sdk");
 const Notification = require("../../models/Notification");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { GROQ_MODEL, getGroqClient } = require("../../utils/groqClient");
 
 exports.generateEmail = async (type, data) => {
   try {
+    const groq = getGroqClient();
     const systemPrompt = `You are an AI HR Email Generator. Generate a professional email subject and body based on the event provided.
 Return your response strictly in the following JSON format:
 {
@@ -25,7 +22,7 @@ Details: ${JSON.stringify(data)}
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
-      model: "qwen/qwen3.6-27b",
+      model: GROQ_MODEL,
       temperature: 0.3,
       response_format: { type: "json_object" },
     });

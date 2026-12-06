@@ -2,11 +2,7 @@ const Policy = require("../models/Policy");
 const Stat = require("../models/Stat");
 const AIQuery = require("../models/AIQuery");
 const Notification = require("../models/Notification");
-const { Groq } = require("groq-sdk");
-
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const { GROQ_MODEL, getGroqClient, mapGroqError } = require("../utils/groqClient");
 
 exports.chat = async (req, res) => {
   try {
@@ -14,6 +10,8 @@ exports.chat = async (req, res) => {
     if (!message) {
       return res.status(400).json({ message: "Message is required" });
     }
+
+    const groq = getGroqClient();
 
     // Fetch all policies
     const policies = await Policy.find();
@@ -32,7 +30,7 @@ ${policyContext || "No policies uploaded yet."}
         { role: "system", content: systemPrompt },
         { role: "user", content: message },
       ],
-      model: "qwen/qwen3.6-27b",
+      model: GROQ_MODEL,
       temperature: 0.2,
       max_tokens: 1024,
     });
@@ -59,17 +57,11 @@ ${policyContext || "No policies uploaded yet."}
       type: "info"
     });
 
-    res.json({ message: aiMessage });
+    return res.json({ message: aiMessage });
   } catch (error) {
     console.error("Groq API Error:", error.message || error);
-    if (error.error?.code === "model_not_found" || error.message?.includes("does not exist")) {
-      return res.status(404).json({ message: "AI Model not found or unavailable." });
-    } else if (error.status === 401 || error.message?.includes("API key")) {
-      return res.status(401).json({ message: "Invalid or missing API key." });
-    } else if (error.status === 429) {
-      return res.status(429).json({ message: "Rate limit exceeded. Please try again later." });
-    }
-    res.status(500).json({ message: "Failed to communicate with AI Assistant: " + (error.message || "Unknown error") });
+    const { status, message } = mapGroqError(error, "AI Assistant");
+    return res.status(status).json({ message });
   }
 };
 
