@@ -2,17 +2,35 @@ const Announcement = require("../models/Announcement");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
 
+const normalizeExpiresAt = (value) => {
+  if (!value) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+  // Date-only values from <input type="date"> should remain active through the end of that day.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return new Date(`${raw}T23:59:59.999Z`);
+  }
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
 exports.createAnnouncement = async (req, res) => {
   try {
-    const { title, message, priority, expiresAt } = req.body;
+    const title = String(req.body.title || "").trim();
+    const message = String(req.body.message || "").trim();
+    const { priority, expiresAt } = req.body;
+
+    if (!title || !message) {
+      return res.status(400).json({ message: "Title and message are required." });
+    }
 
     const announcement = new Announcement({
       title,
       message,
       priority: priority || "Normal",
       createdBy: req.user.id,
-      createdByName: req.user.name,
-      expiresAt: expiresAt || null,
+      createdByName: req.user.name || "Admin",
+      expiresAt: normalizeExpiresAt(expiresAt),
     });
 
     await announcement.save();
@@ -30,9 +48,9 @@ exports.createAnnouncement = async (req, res) => {
       await Notification.insertMany(notifications);
     }
 
-    res.status(201).json(announcement);
+    return res.status(201).json(announcement);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 };
 
@@ -68,7 +86,7 @@ exports.updateAnnouncement = async (req, res) => {
     announcement.title = title || announcement.title;
     announcement.message = message || announcement.message;
     announcement.priority = priority || announcement.priority;
-    if (expiresAt !== undefined) announcement.expiresAt = expiresAt;
+    if (expiresAt !== undefined) announcement.expiresAt = normalizeExpiresAt(expiresAt);
     if (isActive !== undefined) announcement.isActive = isActive;
 
     await announcement.save();
