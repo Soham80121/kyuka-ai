@@ -37,7 +37,8 @@ const extractPdfText = async (buffer) => {
 
 const resolveLegacyLocalFile = (filePath) => {
   if (!filePath) return null;
-  const filename = path.basename(String(filePath));
+  const normalized = String(filePath).replace(/\\/g, "/");
+  const filename = path.posix.basename(normalized);
   if (!filename || filename === "." || filename === "..") return null;
   const candidate = path.resolve(LEGACY_UPLOADS_DIR, filename);
   if (!candidate.startsWith(LEGACY_UPLOADS_DIR + path.sep)) return null;
