@@ -9,7 +9,7 @@
     "dev": "nodemon --watch backend --ext js,json backend/local.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": "24.x"
   },
   "dependencies": {
     "@vercel/blob": "^2.3.1",

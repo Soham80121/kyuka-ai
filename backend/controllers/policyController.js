@@ -2,12 +2,38 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Readable } = require("node:stream");
 const Policy = require("../models/Policy");
-const { PDFParse } = require("pdf-parse");
 const Notification = require("../models/Notification");
 const mongoose = require("mongoose");
 
 const getBlobSdk = async () => import("@vercel/blob");
 const LEGACY_UPLOADS_DIR = path.resolve(__dirname, "../uploads");
+
+const ensureDOMMatrixPolyfill = () => {
+  if (typeof globalThis.DOMMatrix !== "undefined") return;
+  globalThis.DOMMatrix = class DOMMatrix {
+    constructor(init) {
+      const values = Array.isArray(init) ? init : [1, 0, 0, 1, 0, 0];
+      this.a = values[0] ?? 1;
+      this.b = values[1] ?? 0;
+      this.c = values[2] ?? 0;
+      this.d = values[3] ?? 1;
+      this.e = values[4] ?? 0;
+      this.f = values[5] ?? 0;
+    }
+  };
+};
+
+const extractPdfText = async (buffer) => {
+  ensureDOMMatrixPolyfill();
+  const { PDFParse } = require("pdf-parse");
+  const parser = new PDFParse({ data: buffer });
+  try {
+    const result = await parser.getText();
+    return result.text || "";
+  } finally {
+    await parser.destroy();
+  }
+};
 
 const resolveLegacyLocalFile = (filePath) => {
   if (!filePath) return null;
@@ -51,14 +77,7 @@ exports.uploadPolicy = async (req, res) => {
       return res.status(503).json({ message: "File storage is not configured on this deployment." });
     }
 
-    let pdfText = "";
-    const parser = new PDFParse({ data: req.file.buffer });
-    try {
-      const result = await parser.getText();
-      pdfText = result.text || "";
-    } finally {
-      await parser.destroy();
-    }
+    const pdfText = await extractPdfText(req.file.buffer);
 
     let storedFilePath;
     let storedBlobPathname = null;
