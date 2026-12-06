@@ -64,6 +64,12 @@ const mapGroqError = (error, contextLabel = "AI service") => {
   if (error instanceof RateLimitError || error?.status === 429) {
     return { status: 429, message: "Rate limit exceeded. Please try again later." };
   }
+  if (error?.status === 413 || error?.error?.code === "rate_limit_exceeded") {
+    return {
+      status: 413,
+      message: "AI request exceeded model token limits. Please narrow your query or try again shortly.",
+    };
+  }
   if (error instanceof APIConnectionTimeoutError || error?.code === "ETIMEDOUT") {
     return { status: 504, message: `${contextLabel} request timed out. Please try again.` };
   }

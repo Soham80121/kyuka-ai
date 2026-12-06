@@ -170,25 +170,25 @@ export default function PolicyTable({ refreshTrigger }) {
         <table className="w-full">
           <thead>
             <tr className="border-b dark:border-slate-800 text-slate-700 dark:text-darktext-primary">
-              <th className="text-left py-4">Policy</th>
-              <th className="text-left py-4">Uploaded</th>
-              <th className="text-left py-4">Status</th>
-              <th className="text-center py-4">Actions</th>
+              <th className="text-left py-4 pr-4">Policy</th>
+              <th className="text-left py-4 px-3 whitespace-nowrap">Uploaded</th>
+              <th className="text-left py-4 px-3 whitespace-nowrap">Status</th>
+              <th className="text-center py-4 pl-4 whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody>
             {policies.filter(policy => policy.title.toLowerCase().includes(searchQuery.toLowerCase())).map((policy) => (
               <tr key={policy._id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                <td className="py-5">
+                <td className="py-5 pr-4">
                   <div className="flex items-center gap-4">
-                    <div className="bg-red-100 p-3 rounded-xl"><DocumentTextIcon className="w-6 h-6 text-red-500" /></div>
+                    <div className="bg-red-100 p-3 rounded-xl shrink-0"><DocumentTextIcon className="w-6 h-6 text-red-500" /></div>
                     <div><p className="font-semibold text-slate-800 dark:text-darktext-primary">{policy.title}</p></div>
                   </div>
                 </td>
-                <td className="text-slate-600 dark:text-darktext-secondary">{new Date(policy.uploadedAt).toLocaleDateString()}</td>
-                <td><span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold">Active</span></td>
-                <td>
-                  <div className="flex justify-center gap-4">
+                <td className="py-5 px-3 whitespace-nowrap text-slate-600 dark:text-darktext-secondary">{new Date(policy.uploadedAt).toLocaleDateString()}</td>
+                <td className="py-5 px-3 whitespace-nowrap"><span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-semibold">Active</span></td>
+                <td className="py-5 pl-4 whitespace-nowrap">
+                  <div className="flex items-center justify-center gap-3">
                     <button
                       type="button"
                       onClick={() => handleViewPolicy(policy)}

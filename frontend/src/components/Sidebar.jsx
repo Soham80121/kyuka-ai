@@ -40,14 +40,14 @@ export default function Sidebar() {
       )}
 
       <aside className={`
-        fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-white flex flex-col shadow-2xl transition-transform duration-300
+        fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-white flex flex-col overflow-hidden shadow-2xl transition-transform duration-300
         md:relative md:translate-x-0
         ${isOpen ? "translate-x-0" : "-translate-x-full"}
       `}>
 
         {/* Logo */}
 
-      <div className="flex items-center gap-3 px-8 py-8 border-b border-slate-700">
+      <div className="shrink-0 flex items-center gap-3 px-8 py-5 md:py-8 border-b border-slate-700">
 
         <div className="w-14 h-14 bg-slate-950 rounded-2xl flex items-center justify-center p-1.5 shadow-lg shrink-0 border border-slate-700/50">
           <img src="/logo.png" alt="Kyuka AI Logo" className="w-full h-full object-contain drop-shadow-sm" />
@@ -69,11 +69,11 @@ export default function Sidebar() {
 
       {/* Menu */}
 
-      <nav className="flex-1 mt-8">
+      <nav className="flex-1 min-h-0 overflow-y-auto mt-4 md:mt-8">
 
         <Link
           to="/dashboard"
-          className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition"
+          className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition"
         >
           <HomeIcon className="w-6 h-6" />
           Dashboard
@@ -81,33 +81,33 @@ export default function Sidebar() {
 
         {user.role === 'admin' && (
           <>
-            <Link to="/employees" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/employees" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <UsersIcon className="w-6 h-6" />
               Employees
             </Link>
             
-            <Link to="/policies" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/policies" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Policies
             </Link>
 
-            <Link to="/admin/leave-approvals" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/admin/leave-approvals" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Leave Approvals
             </Link>
 
-            <Link to="/assistant" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/assistant" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <ChatBubbleLeftRightIcon className="w-6 h-6" />
               AI Assistant
             </Link>
 
-            <Link to="/reports" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/reports" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Reports
             </Link>
             
 
-            <Link to="/settings" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/settings" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <Cog6ToothIcon className="w-6 h-6" />
               Settings
             </Link>
@@ -116,33 +116,33 @@ export default function Sidebar() {
 
         {user.role === 'hr' && (
           <>
-            <Link to="/employees" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/employees" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <UsersIcon className="w-6 h-6" />
               Employees
             </Link>
             
-            <Link to="/policies" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/policies" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Policies
             </Link>
 
-            <Link to="/hr/my-leave" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/hr/my-leave" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               My Leave
             </Link>
 
-            <Link to="/hr/leave-approvals" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/hr/leave-approvals" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Leave Approvals
             </Link>
 
-            <Link to="/assistant" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/assistant" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <ChatBubbleLeftRightIcon className="w-6 h-6" />
               AI Assistant
             </Link>
 
 
-            <Link to="/settings" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/settings" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <Cog6ToothIcon className="w-6 h-6" />
               Settings
             </Link>
@@ -151,23 +151,23 @@ export default function Sidebar() {
 
         {user.role === 'employee' && (
           <>
-            <Link to="/employee/my-leave" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/employee/my-leave" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               My Leave
             </Link>
 
-            <Link to="/policies" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/policies" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <DocumentTextIcon className="w-6 h-6" />
               Policies
             </Link>
             
-            <Link to="/assistant" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/assistant" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <ChatBubbleLeftRightIcon className="w-6 h-6" />
               AI Assistant
             </Link>
 
 
-            <Link to="/settings" className="flex items-center gap-4 px-8 py-4 hover:bg-slate-800 transition">
+            <Link to="/settings" className="flex items-center gap-4 px-8 py-3 md:py-4 hover:bg-slate-800 transition">
               <Cog6ToothIcon className="w-6 h-6" />
               Settings
             </Link>
@@ -178,7 +178,7 @@ export default function Sidebar() {
 
       {/* Logout */}
 
-      <div className="mt-auto border-t border-slate-700 p-6">
+      <div className="shrink-0 mt-auto border-t border-slate-700 p-4 md:p-6">
 
         <button
           onClick={() => setIsLogoutModalOpen(true)}
