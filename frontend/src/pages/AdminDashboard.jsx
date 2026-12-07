@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import api from "../services/api";
 import UploadPolicy from "../components/UploadPolicy";
 import StatCard from "../components/StatCard";
@@ -16,58 +17,67 @@ import {
 
 export default function AdminDashboard() {
   const [refresh, setRefresh] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
-    totalPolicies: 0,
-    totalEmployees: 0,
-    totalAiQueries: 0,
-    pendingLeaveRequests: 0,
+    totalPolicies: null,
+    totalEmployees: null,
+    totalAiQueries: null,
+    pendingLeaveRequests: null,
   });
   const [weeklyQueries, setWeeklyQueries] = useState([]);
   const [alerts, setAlerts] = useState({ highBurnoutUsers: [], highRiskLeaves: [] });
   const [pendingLeaves, setPendingLeaves] = useState([]);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const response = await api.get("/api/dashboard/stats");
-        setStats(response.data);
-      } catch (error) {
-        console.error("Failed to fetch dashboard stats", error);
+    const controller = new AbortController();
+    const loadDashboard = async () => {
+      setIsLoading(true);
+      const [statsRes, weeklyRes, leavesRes, alertsRes, workloadRes] = await Promise.allSettled([
+        api.get("/api/dashboard/stats", { signal: controller.signal }),
+        api.get("/api/dashboard/weekly-ai-queries", { signal: controller.signal }),
+        api.get("/api/leaves", { signal: controller.signal }),
+        api.get("/api/dashboard/alerts", { signal: controller.signal }),
+        api.get("/api/leaves/high-workload-risk", { signal: controller.signal }),
+      ]);
+
+      if (controller.signal.aborted) return;
+
+      if (statsRes.status === "fulfilled") {
+        setStats(statsRes.value.data);
+      } else if (statsRes.reason?.code !== "ERR_CANCELED") {
+        console.error("Failed to fetch dashboard stats", statsRes.reason);
+        toast.error(statsRes.reason?.response?.data?.message || "Failed to load dashboard statistics");
       }
-    };
-    const fetchWeeklyQueries = async () => {
-      try {
-        const response = await api.get("/api/dashboard/weekly-ai-queries");
-        setWeeklyQueries(response.data);
-      } catch (error) {
-        console.error("Failed to fetch weekly queries", error);
+
+      if (weeklyRes.status === "fulfilled") {
+        setWeeklyQueries(Array.isArray(weeklyRes.value.data) ? weeklyRes.value.data : []);
+      } else if (weeklyRes.reason?.code !== "ERR_CANCELED") {
+        console.error("Failed to fetch weekly queries", weeklyRes.reason);
       }
-    };
-    const fetchLeaves = async () => {
-      try {
-        const response = await api.get("/api/leaves");
-        const pLeaves = response.data.filter(l => l.status === "Pending");
-        setPendingLeaves(pLeaves);
-      } catch (error) {
-        console.error("Failed to fetch leaves", error);
+
+      if (leavesRes.status === "fulfilled") {
+        const list = Array.isArray(leavesRes.value.data) ? leavesRes.value.data : [];
+        setPendingLeaves(list.filter((l) => l.status === "Pending"));
+      } else if (leavesRes.reason?.code !== "ERR_CANCELED") {
+        console.error("Failed to fetch leaves", leavesRes.reason);
       }
+
+      setAlerts({
+        highBurnoutUsers:
+          alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value.data?.highBurnoutUsers)
+            ? alertsRes.value.data.highBurnoutUsers
+            : [],
+        highRiskLeaves:
+          workloadRes.status === "fulfilled" && Array.isArray(workloadRes.value.data)
+            ? workloadRes.value.data
+            : [],
+      });
+
+      setIsLoading(false);
     };
-    const fetchAlerts = async () => {
-      try {
-        const response = await api.get("/api/dashboard/alerts");
-        const workloadResponse = await api.get("/api/leaves/high-workload-risk");
-        setAlerts({
-          highBurnoutUsers: response.data.highBurnoutUsers,
-          highRiskLeaves: workloadResponse.data
-        });
-      } catch (error) {
-        console.error("Failed to fetch alerts", error);
-      }
-    };
-    fetchStats();
-    fetchWeeklyQueries();
-    fetchLeaves();
-    fetchAlerts();
+
+    loadDashboard();
+    return () => controller.abort();
   }, [refresh]);
 
   const getConfidenceLabel = (val) => {
@@ -91,25 +101,25 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
         <StatCard
           title="Policies"
-          value={stats.totalPolicies}
+          value={isLoading || stats.totalPolicies === null ? "..." : stats.totalPolicies}
           color="bg-blue-500"
           icon={<DocumentTextIcon className="w-7 h-7" />}
         />
         <StatCard
           title="Employees"
-          value={stats.totalEmployees}
+          value={isLoading || stats.totalEmployees === null ? "..." : stats.totalEmployees}
           color="bg-green-500"
           icon={<UsersIcon className="w-7 h-7" />}
         />
         <StatCard
           title="AI Queries"
-          value={stats.totalAiQueries}
+          value={isLoading || stats.totalAiQueries === null ? "..." : stats.totalAiQueries}
           color="bg-purple-500"
           icon={<ChatBubbleLeftRightIcon className="w-7 h-7" />}
         />
         <StatCard
           title="Pending Leaves"
-          value={stats.pendingLeaveRequests}
+          value={isLoading || stats.pendingLeaveRequests === null ? "..." : stats.pendingLeaveRequests}
           color="bg-orange-500"
           icon={<ClockIcon className="w-7 h-7" />}
         />

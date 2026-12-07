@@ -15,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 
 export default function PolicyTable({ refreshTrigger }) {
   const [policies, setPolicies] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [policyToDelete, setPolicyToDelete] = useState(null);
   const [previewPolicy, setPreviewPolicy] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -37,17 +38,34 @@ export default function PolicyTable({ refreshTrigger }) {
     };
   }, []);
 
-  const fetchPolicies = async () => {
+  const fetchPolicies = useCallback(async () => {
     try {
       const response = await api.get("/api/policies");
-      setPolicies(response.data);
+      setPolicies(Array.isArray(response.data) ? response.data : []);
     } catch (error) {
-      toast.error("Failed to fetch policies");
+      toast.error(error.response?.data?.message || "Failed to fetch policies");
+    } finally {
+      setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchPolicies();
+    const controller = new AbortController();
+    const loadPolicies = async () => {
+      try {
+        const response = await api.get("/api/policies", { signal: controller.signal });
+        setPolicies(Array.isArray(response.data) ? response.data : []);
+      } catch (error) {
+        if (error?.code === "ERR_CANCELED" || controller.signal.aborted) return;
+        toast.error(error.response?.data?.message || "Failed to fetch policies");
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+    loadPolicies();
+    return () => controller.abort();
   }, [refreshTrigger]);
 
   const fetchAuthenticatedPdfBlob = async (policy) => {
@@ -188,7 +206,20 @@ export default function PolicyTable({ refreshTrigger }) {
             </tr>
           </thead>
           <tbody>
-            {policies.filter(policy => policy.title.toLowerCase().includes(searchQuery.toLowerCase())).map((policy) => (
+            {isLoading ? (
+              <tr>
+                <td colSpan="4" className="py-8 text-center text-slate-500 dark:text-darktext-muted">
+                  Loading policies...
+                </td>
+              </tr>
+            ) : policies.filter(policy => policy.title.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
+              <tr>
+                <td colSpan="4" className="py-8 text-center text-slate-500 dark:text-darktext-muted italic">
+                  No policies found.
+                </td>
+              </tr>
+            ) : (
+              policies.filter(policy => policy.title.toLowerCase().includes(searchQuery.toLowerCase())).map((policy) => (
               <tr key={policy._id} className="border-b dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
                 <td className="py-5 pr-4">
                   <div className="flex items-center gap-4">
@@ -228,7 +259,8 @@ export default function PolicyTable({ refreshTrigger }) {
                   </div>
                 </td>
               </tr>
-            ))}
+              ))
+            )}
           </tbody>
         </table>
       </div>

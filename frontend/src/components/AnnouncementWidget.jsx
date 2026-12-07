@@ -3,21 +3,32 @@ import api from "../services/api";
 
 export default function AnnouncementWidget({ onCountUpdate }) {
   const [announcements, setAnnouncements] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchAnnouncements = async () => {
       try {
-        const response = await api.get("/api/announcements");
+        const response = await api.get("/api/announcements", { signal: controller.signal });
         const list = Array.isArray(response.data) ? response.data : [];
         setAnnouncements(list);
         if (onCountUpdate) {
           onCountUpdate(list.length);
         }
       } catch (error) {
+        if (error?.code === "ERR_CANCELED" || controller.signal.aborted) return;
         console.error("Failed to fetch announcements", error);
+        if (onCountUpdate) {
+          onCountUpdate(0);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
     fetchAnnouncements();
+    return () => controller.abort();
   }, [onCountUpdate]);
 
   const getTimeAgo = (dateString) => {
@@ -42,7 +53,9 @@ export default function AnnouncementWidget({ onCountUpdate }) {
     <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 mb-8">
       <h3 className="text-xl font-bold text-gray-800 dark:text-darktext-primary mb-4">Latest Announcements</h3>
       <div className="space-y-4">
-        {announcements.length === 0 ? (
+        {isLoading ? (
+          <p className="text-sm text-gray-500 dark:text-darktext-muted">Loading announcements...</p>
+        ) : announcements.length === 0 ? (
           <p className="text-sm text-gray-500 dark:text-darktext-muted italic">No active announcements.</p>
         ) : (
           announcements.map((ann) => (

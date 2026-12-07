@@ -3,6 +3,21 @@ const mongoose = require("mongoose");
 
 let connectionPromise;
 let dnsConfigured = false;
+let listenersAttached = false;
+
+const attachConnectionListeners = () => {
+  if (listenersAttached) return;
+  listenersAttached = true;
+
+  mongoose.connection.on("disconnected", () => {
+    connectionPromise = null;
+  });
+  mongoose.connection.on("error", () => {
+    if (mongoose.connection.readyState !== 1) {
+      connectionPromise = null;
+    }
+  });
+};
 
 const configureLocalDnsIfNeeded = () => {
   if (dnsConfigured) return;
@@ -39,16 +54,24 @@ const connectDB = async () => {
     throw new Error("MONGO_URI is not configured.");
   }
 
+  attachConnectionListeners();
+
   if (mongoose.connection.readyState === 1) return mongoose.connection;
+
+  // Clear stale resolved/rejected promises if Mongoose is disconnected (e.g. thawed serverless container)
+  if (mongoose.connection.readyState === 0 || mongoose.connection.readyState === 3) {
+    connectionPromise = null;
+  }
 
   configureLocalDnsIfNeeded();
 
   if (!connectionPromise) {
     connectionPromise = mongoose
       .connect(process.env.MONGO_URI, {
-        serverSelectionTimeoutMS: 10000,
-        connectTimeoutMS: 10000,
+        serverSelectionTimeoutMS: 8000,
+        connectTimeoutMS: 8000,
         socketTimeoutMS: 45000,
+        maxPoolSize: process.env.VERCEL ? 5 : 10,
       })
       .then((connection) => {
         console.log("MongoDB Connected");

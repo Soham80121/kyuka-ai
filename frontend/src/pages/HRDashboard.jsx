@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import api from "../services/api";
 import StatCard from "../components/StatCard";
 import PolicyTable from "../components/PolicyTable";
@@ -11,11 +12,12 @@ import {
 } from "@heroicons/react/24/outline";
 
 export default function HRDashboard() {
+  const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
-    pendingLeaves: 0,
-    totalEmployees: 0,
-    totalPolicies: 0,
-    totalNotifications: 0,
+    pendingLeaves: null,
+    totalEmployees: null,
+    totalPolicies: null,
+    totalNotifications: null,
   });
 
   const [pendingLeaves, setPendingLeaves] = useState([]);
@@ -24,45 +26,71 @@ export default function HRDashboard() {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchDashboardData = async () => {
-      try {
-        const statsRes = await api.get("/api/dashboard/stats"); 
-        const employeesRes = await api.get("/api/employees");
-        const policiesRes = await api.get("/api/policies");
-        const leavesRes = await api.get("/api/leaves");
-        const notificationsRes = await api.get("/api/notifications");
-        const alertsRes = await api.get("/api/dashboard/alerts");
-        const workloadRes = await api.get("/api/leaves/high-workload-risk");
+      setIsLoading(true);
+      const [statsRes, leavesRes, notificationsRes, alertsRes, workloadRes] = await Promise.allSettled([
+        api.get("/api/dashboard/stats", { signal: controller.signal }),
+        api.get("/api/leaves", { signal: controller.signal }),
+        api.get("/api/notifications", { signal: controller.signal }),
+        api.get("/api/dashboard/alerts", { signal: controller.signal }),
+        api.get("/api/leaves/high-workload-risk", { signal: controller.signal }),
+      ]);
 
-        const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
-        const currentUserId = storedUser._id || storedUser.id;
-        const pLeaves = leavesRes.data.filter((l) => {
-          if (l.status !== "Pending") return false;
-          const applicantRole = l.applicantRole || l.userId?.role;
-          return applicantRole === "employee" && String(l.userId?._id || "") !== String(currentUserId || "");
-        });
+      if (controller.signal.aborted) return;
 
-        const unreadNotifications = Array.isArray(notificationsRes.data)
-          ? notificationsRes.data.filter((n) => !n.isRead).length
-          : 0;
+      const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+      const currentUserId = storedUser._id || storedUser.id;
+      const leavesList =
+        leavesRes.status === "fulfilled" && Array.isArray(leavesRes.value.data)
+          ? leavesRes.value.data
+          : [];
 
+      const pLeaves = leavesList.filter((l) => {
+        if (l.status !== "Pending") return false;
+        const applicantRole = l.applicantRole || l.userId?.role;
+        return applicantRole === "employee" && String(l.userId?._id || "") !== String(currentUserId || "");
+      });
+
+      const unreadNotifications =
+        notificationsRes.status === "fulfilled" && Array.isArray(notificationsRes.value.data)
+          ? notificationsRes.value.data.filter((n) => !n.isRead).length
+          : null;
+
+      if (statsRes.status === "fulfilled") {
         setStats({
-          pendingLeaves: statsRes.data?.pendingLeaveRequests ?? pLeaves.length,
-          totalEmployees: statsRes.data?.totalEmployees ?? employeesRes.data.length,
-          totalPolicies: statsRes.data?.totalPolicies ?? policiesRes.data.length,
-          totalNotifications: unreadNotifications,
+          pendingLeaves: statsRes.value.data?.pendingLeaveRequests ?? pLeaves.length,
+          totalEmployees: statsRes.value.data?.totalEmployees ?? 0,
+          totalPolicies: statsRes.value.data?.totalPolicies ?? 0,
+          totalNotifications: unreadNotifications ?? 0,
         });
-
-        setPendingLeaves(pLeaves);
-        setAlerts({
-          highBurnoutUsers: alertsRes.data.highBurnoutUsers,
-          highRiskLeaves: workloadRes.data
-        });
-      } catch (error) {
-        console.error("Failed to fetch HR dashboard data", error);
+      } else {
+        if (statsRes.reason?.code !== "ERR_CANCELED") {
+          console.error("Failed to fetch HR dashboard data", statsRes.reason);
+          toast.error(statsRes.reason?.response?.data?.message || "Failed to load HR dashboard");
+        }
+        setStats((prev) => ({
+          ...prev,
+          pendingLeaves: leavesRes.status === "fulfilled" ? pLeaves.length : prev.pendingLeaves,
+          totalNotifications: unreadNotifications ?? prev.totalNotifications,
+        }));
       }
+
+      setPendingLeaves(pLeaves);
+      setAlerts({
+        highBurnoutUsers:
+          alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value.data?.highBurnoutUsers)
+            ? alertsRes.value.data.highBurnoutUsers
+            : [],
+        highRiskLeaves:
+          workloadRes.status === "fulfilled" && Array.isArray(workloadRes.value.data)
+            ? workloadRes.value.data
+            : [],
+      });
+      setIsLoading(false);
     };
     fetchDashboardData();
+    return () => controller.abort();
   }, [refresh]);
 
   const getConfidenceLabel = (val) => {
@@ -89,10 +117,10 @@ export default function HRDashboard() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-        <StatCard title="Pending Leaves" value={stats.pendingLeaves} color="bg-orange-500" icon={<CheckBadgeIcon className="w-7 h-7" />} />
-        <StatCard title="Employees" value={stats.totalEmployees} color="bg-blue-500" icon={<UsersIcon className="w-7 h-7" />} />
-        <StatCard title="Policies" value={stats.totalPolicies} color="bg-green-500" icon={<DocumentTextIcon className="w-7 h-7" />} />
-        <StatCard title="Notifications" value={stats.totalNotifications} color="bg-purple-500" icon={<BellAlertIcon className="w-7 h-7" />} />
+        <StatCard title="Pending Leaves" value={isLoading || stats.pendingLeaves === null ? "..." : stats.pendingLeaves} color="bg-orange-500" icon={<CheckBadgeIcon className="w-7 h-7" />} />
+        <StatCard title="Employees" value={isLoading || stats.totalEmployees === null ? "..." : stats.totalEmployees} color="bg-blue-500" icon={<UsersIcon className="w-7 h-7" />} />
+        <StatCard title="Policies" value={isLoading || stats.totalPolicies === null ? "..." : stats.totalPolicies} color="bg-green-500" icon={<DocumentTextIcon className="w-7 h-7" />} />
+        <StatCard title="Notifications" value={isLoading || stats.totalNotifications === null ? "..." : stats.totalNotifications} color="bg-purple-500" icon={<BellAlertIcon className="w-7 h-7" />} />
       </div>
 
       {(alerts.highBurnoutUsers.length > 0 || alerts.highRiskLeaves.length > 0) && (

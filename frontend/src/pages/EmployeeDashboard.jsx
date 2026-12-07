@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 import api from "../services/api";
 import StatCard from "../components/StatCard";
 import PolicyTable from "../components/PolicyTable";
@@ -12,24 +13,33 @@ import {
 } from "@heroicons/react/24/outline";
 
 export default function EmployeeDashboard() {
+  const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({
-    totalPolicies: 0,
-    totalAiQueries: 0,
+    totalPolicies: null,
+    totalAiQueries: null,
   });
-  const [announcementCount, setAnnouncementCount] = useState(0);
+  const [announcementCount, setAnnouncementCount] = useState(null);
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   useEffect(() => {
+    const controller = new AbortController();
     const fetchStats = async () => {
       try {
-        const response = await api.get("/api/dashboard/employee-stats");
+        const response = await api.get("/api/dashboard/employee-stats", { signal: controller.signal });
         setStats(response.data);
       } catch (error) {
+        if (error?.code === "ERR_CANCELED" || controller.signal.aborted) return;
         console.error("Failed to fetch employee dashboard stats", error);
+        toast.error(error.response?.data?.message || "Failed to load dashboard statistics");
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     };
     fetchStats();
+    return () => controller.abort();
   }, []);
 
   return (
@@ -53,20 +63,22 @@ export default function EmployeeDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <StatCard
           title="Company Policies"
-          value={stats.totalPolicies}
+          value={isLoading || stats.totalPolicies === null ? "..." : stats.totalPolicies}
           color="bg-blue-500"
           icon={<DocumentTextIcon className="w-7 h-7" />}
         />
         <StatCard
           title="My AI Queries"
-          value={stats.totalAiQueries}
+          value={isLoading || stats.totalAiQueries === null ? "..." : stats.totalAiQueries}
           color="bg-purple-500"
           icon={<ChatBubbleLeftRightIcon className="w-7 h-7" />}
         />
         <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-gray-100 dark:border-slate-800 p-6 flex items-center justify-between">
           <div>
             <p className="text-gray-500 dark:text-darktext-muted font-medium mb-1">Announcements</p>
-            <h3 className="text-3xl font-bold text-gray-800 dark:text-darktext-primary">{announcementCount}</h3>
+            <h3 className="text-3xl font-bold text-gray-800 dark:text-darktext-primary">
+              {announcementCount === null ? "..." : announcementCount}
+            </h3>
           </div>
           <div className="w-14 h-14 rounded-full bg-orange-50 flex items-center justify-center text-orange-500">
             <MegaphoneIcon className="w-7 h-7" />
