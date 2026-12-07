@@ -153,18 +153,28 @@ For HR leave:
 
 ## Project Structure
 ```
-frontend/
-  src/
-    components/
-    pages/
-    services/
-backend/
-  controllers/
-  models/
-  routes/
-  services/
-    agents/
-  middleware/
+Kyuka-AI/
+├── api/
+│   └── index.js
+├── frontend/
+│   └── src/
+│       ├── components/
+│       ├── pages/
+│       └── services/
+├── backend/
+│   ├── config/
+│   ├── controllers/
+│   ├── models/
+│   ├── routes/
+│   ├── services/
+│   │   └── agents/
+│   ├── middleware/
+│   ├── utils/
+│   ├── uploads/
+│   └── server.js
+├── package.json
+├── vercel.json
+└── README.md
 ```
 
 ## Installation
@@ -247,9 +257,9 @@ When an account is created, a temporary password is generated and provided to th
 
 The new user can then use the provided credentials to access the appropriate HR or Employee interface.
 
-### Want to Use HRFlow AI for Your Own Company?
+### Want to Use Kyuka AI for Your Own Company?
 
-The public Demo Admin credentials are intended only for trying the deployed HRFlow AI demonstration.
+The public Demo Admin credentials are intended only for trying the deployed Kyuka AI demonstration.
 
 For actual company use, do not use the public Demo Admin credentials.
 
@@ -271,7 +281,7 @@ Note - Admin email,Admin password are one time only .Changing ADMIN_EMAIL or ADM
                   
 ## System Architecture   
 
-                    HRFlow AI
+                    Kyuka AI
                         │
                         ↓
                 React + Vite Frontend
@@ -291,7 +301,7 @@ Note - Admin email,Admin password are one time only .Changing ADMIN_EMAIL or ADM
        MongoDB / Mongoose
              │
              ↓
-       HRFlow AI Data
+       Kyuka AI Data
        
 ## AI Processing Architecture
 
@@ -334,8 +344,8 @@ Note - Admin email,Admin password are one time only .Changing ADMIN_EMAIL or ADM
 - MongoDB access protection
 
 ## Deployment
-- **Live Demo**: [Add deployed URL]
-- **GitHub**: [Add repository URL]
+- **Live Demo**: [https://kyuka-ai.vercel.app/]
+- **GitHub**: [https://github.com/Soham80121/kyuka-ai.git]
 
 ## Future Improvements
 - More advanced HR analytics
@@ -344,32 +354,6 @@ Note - Admin email,Admin password are one time only .Changing ADMIN_EMAIL or ADM
 - Advanced reporting
 - Calendar integration
 - More granular permissions
-
-## Screenshots
-
-### Landing Page
-
-![Kyuka AI Landing Page](screenshots/landing.png)
-
-### Admin Dashboard
-
-![Admin Dashboard](screenshots/admin-dashboard.png)
-
-### HR Dashboard
-
-![HR Dashboard](screenshots/hr-dashboard.png)
-
-### Employee Dashboard
-
-![Employee Dashboard](screenshots/employee-dashboard.png)
-
-### AI Assistant
-
-![AI Assistant](screenshots/ai-assistant.png)
-
-### Leave Management
-
-![Leave Management](screenshots/leave-management.png)
 
 ## License
 
