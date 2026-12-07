@@ -29,9 +29,9 @@ function Features() {
   return (
     <section id="features" className="py-24 bg-slate-50 dark:bg-slate-900/50">
 
-      <div className="max-w-7xl mx-auto px-8">
+      <div className="max-w-7xl mx-auto px-6 sm:px-8">
 
-        <h2 className="text-5xl font-bold text-center text-slate-800 dark:text-darktext-primary">
+        <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-center text-slate-800 dark:text-darktext-primary">
           Powerful Features
         </h2>
 
