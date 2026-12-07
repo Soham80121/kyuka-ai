@@ -8,9 +8,10 @@ export default function AnnouncementWidget({ onCountUpdate }) {
     const fetchAnnouncements = async () => {
       try {
         const response = await api.get("/api/announcements");
-        setAnnouncements(response.data);
+        const list = Array.isArray(response.data) ? response.data : [];
+        setAnnouncements(list);
         if (onCountUpdate) {
-          onCountUpdate(response.data.length);
+          onCountUpdate(list.length);
         }
       } catch (error) {
         console.error("Failed to fetch announcements", error);

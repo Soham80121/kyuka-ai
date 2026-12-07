@@ -5,6 +5,7 @@ exports.getNotifications = async (req, res) => {
   try {
     const notifications = await Notification.find({ userId: req.user.id })
       .sort({ createdAt: -1 });
+    res.setHeader("Cache-Control", "private, no-store");
     res.json(notifications);
   } catch (error) {
     res.status(500).json({ message: error.message });

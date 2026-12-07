@@ -34,13 +34,23 @@ export default function HRDashboard() {
         const alertsRes = await api.get("/api/dashboard/alerts");
         const workloadRes = await api.get("/api/leaves/high-workload-risk");
 
-        const pLeaves = leavesRes.data.filter(l => l.status === "Pending");
+        const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+        const currentUserId = storedUser._id || storedUser.id;
+        const pLeaves = leavesRes.data.filter((l) => {
+          if (l.status !== "Pending") return false;
+          const applicantRole = l.applicantRole || l.userId?.role;
+          return applicantRole === "employee" && String(l.userId?._id || "") !== String(currentUserId || "");
+        });
+
+        const unreadNotifications = Array.isArray(notificationsRes.data)
+          ? notificationsRes.data.filter((n) => !n.isRead).length
+          : 0;
 
         setStats({
-          pendingLeaves: pLeaves.length,
-          totalEmployees: employeesRes.data.length,
-          totalPolicies: policiesRes.data.length,
-          totalNotifications: notificationsRes.data.length,
+          pendingLeaves: statsRes.data?.pendingLeaveRequests ?? pLeaves.length,
+          totalEmployees: statsRes.data?.totalEmployees ?? employeesRes.data.length,
+          totalPolicies: statsRes.data?.totalPolicies ?? policiesRes.data.length,
+          totalNotifications: unreadNotifications,
         });
 
         setPendingLeaves(pLeaves);

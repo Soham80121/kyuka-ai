@@ -126,7 +126,7 @@ exports.getLeaves = async (req, res) => {
 
     if (req.user.role === "admin") {
       const leaves = await Leave.find().populate("userId", "name email department role").sort({ createdAt: -1 });
-      return res.json(deduplicateLeaves(leaves));
+      return res.json(deduplicateLeaves(leaves.filter((l) => Boolean(l.userId))));
     } else if (req.user.role === "hr") {
       const employeeUsers = await User.find({ role: "employee" }).select("_id");
       const employeeIds = employeeUsers.map(u => u._id);
@@ -138,7 +138,7 @@ exports.getLeaves = async (req, res) => {
           { userId: { $in: employeeIds } } // Fallback for older leaves missing applicantRole
         ]
       }).populate("userId", "name email department role").sort({ createdAt: -1 });
-      return res.json(deduplicateLeaves(leaves));
+      return res.json(deduplicateLeaves(leaves.filter((l) => Boolean(l.userId))));
     } else {
       // Exclude internal AI and workload fields for employees
       const leaves = await Leave.find({ userId: req.user.id })
@@ -227,7 +227,7 @@ exports.getHighWorkloadRiskLeaves = async (req, res) => {
       const leaves = await Leave.find({ workloadRisk: "High Risk", status: "Pending" })
         .populate("userId", "name department role")
         .select("startDate endDate workloadReason applicantRole");
-      return res.json(deduplicateLeaves(leaves));
+      return res.json(deduplicateLeaves(leaves.filter((l) => Boolean(l.userId))));
     } 
     
     if (req.user.role === "hr") {
@@ -245,7 +245,7 @@ exports.getHighWorkloadRiskLeaves = async (req, res) => {
       .populate("userId", "name department role")
       .select("startDate endDate workloadReason applicantRole");
       
-      return res.json(deduplicateLeaves(leaves));
+      return res.json(deduplicateLeaves(leaves.filter((l) => Boolean(l.userId))));
     }
     
     // Fallback (employee role is already blocked by restrictTo middleware, but just in case)

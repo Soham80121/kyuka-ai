@@ -63,14 +63,16 @@ exports.getAnnouncements = async (req, res) => {
       query.isActive = true;
       query.$or = [
         { expiresAt: null },
+        { expiresAt: { $exists: false } },
         { expiresAt: { $gte: new Date() } }
       ];
     }
 
     const announcements = await Announcement.find(query).sort({ createdAt: -1 });
-    res.json(announcements);
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.json(announcements);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 };
 

@@ -1,8 +1,8 @@
 const User = require("../models/User");
 const Policy = require("../models/Policy");
-const Stat = require("../models/Stat");
 const AIQuery = require("../models/AIQuery");
 const Leave = require("../models/Leave");
+const { deduplicateLeaves } = require("./leaveController");
 
 exports.getStats = async (req, res) => {
   try {
@@ -17,35 +17,40 @@ exports.getStats = async (req, res) => {
 
     const totalEmployees = await User.countDocuments(userQuery);
     const totalPolicies = await Policy.countDocuments();
-    
-    let stat = await Stat.findOne();
-    if (!stat) {
-      stat = { aiQueries: 0 };
-    }
+    const totalAiQueries = await AIQuery.countDocuments();
 
-    let leaveQuery = { status: "Pending" };
-    if (req.user.role === "admin") {
-      leaveQuery.userId = { $ne: req.user.id };
-    } else if (req.user.role === "hr") {
-      leaveQuery.applicantRole = "employee";
-    }
+    // Fetch pending leaves with user populated so orphaned/duplicate records are excluded consistently
+    const rawPendingLeaves = await Leave.find({ status: "Pending" })
+      .populate("userId", "role")
+      .sort({ createdAt: -1 });
 
-    const pendingLeaveRequests = await Leave.countDocuments(leaveQuery);
+    const scopedPendingLeaves = rawPendingLeaves.filter((leave) => {
+      if (!leave.userId) return false;
+      if (String(leave.userId._id) === String(req.user.id)) return false;
+      if (req.user.role === "hr") {
+        const applicantRole = leave.applicantRole || leave.userId.role;
+        return applicantRole === "employee";
+      }
+      return true;
+    });
+
+    const pendingLeaveRequests = deduplicateLeaves(scopedPendingLeaves).length;
 
     const recentPolicies = await Policy.find()
       .select("title uploadedAt")
       .sort({ uploadedAt: -1 })
       .limit(5);
 
-    res.json({
+    res.setHeader("Cache-Control", "private, no-store");
+    return res.json({
       totalEmployees,
       totalPolicies,
-      totalAiQueries: stat.aiQueries || 0,
+      totalAiQueries,
       pendingLeaveRequests,
       recentPolicies
     });
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ message: error.message });
   }
 };
 
@@ -99,6 +104,7 @@ exports.getWeeklyAIQueries = async (req, res) => {
     // Remove the dateString helper field before sending
     const finalResults = results.map(({ day, queries }) => ({ day, queries }));
 
+    res.setHeader("Cache-Control", "private, no-store");
     res.json(finalResults);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -118,6 +124,7 @@ exports.getEmployeeStats = async (req, res) => {
 
     const currentUser = await User.findById(req.user.id).select("burnoutScore burnoutReason");
 
+    res.setHeader("Cache-Control", "private, no-store");
     res.json({
       totalPolicies,
       totalAiQueries: myQueries,

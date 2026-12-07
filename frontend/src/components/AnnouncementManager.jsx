@@ -6,6 +6,7 @@ import api from "../services/api";
 export default function AnnouncementManager() {
   const [announcements, setAnnouncements] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
@@ -14,10 +15,36 @@ export default function AnnouncementManager() {
     expiresAt: "",
   });
 
+  const resetForm = () => {
+    setEditingId(null);
+    setFormData({ title: "", message: "", priority: "Normal", expiresAt: "" });
+  };
+
+  const openCreateModal = () => {
+    resetForm();
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (ann) => {
+    setEditingId(ann._id);
+    setFormData({
+      title: ann.title || "",
+      message: ann.message || "",
+      priority: ann.priority || "Normal",
+      expiresAt: ann.expiresAt ? new Date(ann.expiresAt).toISOString().slice(0, 10) : "",
+    });
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    resetForm();
+  };
+
   const fetchAnnouncements = async () => {
     try {
       const { data } = await api.get("/api/announcements");
-      setAnnouncements(data);
+      setAnnouncements(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Failed to fetch announcements", error);
       toast.error(error.response?.data?.message || "Failed to fetch announcements");
@@ -33,17 +60,22 @@ export default function AnnouncementManager() {
     if (isSubmitting) return;
     setIsSubmitting(true);
     try {
-      await api.post("/api/announcements", {
+      const payload = {
         ...formData,
         expiresAt: formData.expiresAt || null,
-      });
-      toast.success("Announcement delivered successfully");
-      setIsModalOpen(false);
-      setFormData({ title: "", message: "", priority: "Normal", expiresAt: "" });
+      };
+      if (editingId) {
+        await api.put(`/api/announcements/${editingId}`, payload);
+        toast.success("Announcement updated successfully");
+      } else {
+        await api.post("/api/announcements", payload);
+        toast.success("Announcement delivered successfully");
+      }
+      closeModal();
       fetchAnnouncements();
     } catch (error) {
-      console.error("Failed to create announcement", error);
-      toast.error(error.response?.data?.message || "Failed to create announcement");
+      console.error("Failed to save announcement", error);
+      toast.error(error.response?.data?.message || "Failed to save announcement");
     } finally {
       setIsSubmitting(false);
     }
@@ -77,7 +109,7 @@ export default function AnnouncementManager() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-0 mb-6">
         <h3 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-darktext-primary">Announcement Management</h3>
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={openCreateModal}
           className="bg-blue-600 hover:bg-blue-700 text-white px-4 md:px-5 py-2 rounded-xl transition font-medium text-sm md:text-base w-full sm:w-auto"
         >
           + Create Announcement
@@ -102,7 +134,9 @@ export default function AnnouncementManager() {
                 <td colSpan="6" className="p-8 text-center text-gray-500 dark:text-darktext-muted italic">No announcements found.</td>
               </tr>
             ) : (
-              announcements.map((ann) => (
+              announcements.map((ann) => {
+                const isExpired = Boolean(ann.expiresAt && new Date(ann.expiresAt) < new Date());
+                return (
                 <tr key={ann._id} className="hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors">
                   <td className="p-4 font-medium text-gray-800 dark:text-darktext-primary">{ann.title}</td>
                   <td className="p-4">
@@ -119,11 +153,23 @@ export default function AnnouncementManager() {
                     {ann.expiresAt && <div className="text-gray-400">Expires: {new Date(ann.expiresAt).toLocaleDateString()}</div>}
                   </td>
                   <td className="p-4">
-                    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${ann.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-darktext-muted'}`}>
-                      {ann.isActive ? 'Active' : 'Inactive'}
+                    <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                      !ann.isActive
+                        ? 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-darktext-muted'
+                        : isExpired
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-green-100 text-green-700'
+                    }`}>
+                      {!ann.isActive ? 'Inactive' : isExpired ? 'Expired' : 'Active'}
                     </span>
                   </td>
-                  <td className="p-4 text-right space-x-3">
+                  <td className="p-4 text-right space-x-3 whitespace-nowrap">
+                    <button
+                      onClick={() => openEditModal(ann)}
+                      className="text-sm font-medium text-blue-600 hover:text-blue-800"
+                    >
+                      Edit
+                    </button>
                     <button
                       onClick={() => handleToggleStatus(ann._id, ann.isActive)}
                       className="text-sm font-medium text-indigo-600 hover:text-indigo-800"
@@ -138,7 +184,8 @@ export default function AnnouncementManager() {
                     </button>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
@@ -148,7 +195,9 @@ export default function AnnouncementManager() {
         createPortal(
           <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md p-6 shadow-xl border border-slate-200 dark:border-slate-800">
-              <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-darktext-primary">New Announcement</h3>
+              <h3 className="text-2xl font-bold mb-4 text-gray-800 dark:text-darktext-primary">
+                {editingId ? "Edit Announcement" : "New Announcement"}
+              </h3>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium mb-1 text-slate-700 dark:text-darktext-secondary">Title</label>
@@ -195,7 +244,7 @@ export default function AnnouncementManager() {
                 <div className="flex justify-end gap-3 pt-4">
                   <button
                     type="button"
-                    onClick={() => setIsModalOpen(false)}
+                    onClick={closeModal}
                     className="px-5 py-2 text-gray-600 dark:text-darktext-muted hover:bg-gray-100 dark:bg-slate-800 rounded-xl font-medium transition"
                   >
                     Cancel
@@ -205,7 +254,7 @@ export default function AnnouncementManager() {
                     disabled={isSubmitting}
                     className="px-5 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 disabled:opacity-50 font-medium transition"
                   >
-                    {isSubmitting ? "Creating..." : "Create"}
+                    {isSubmitting ? (editingId ? "Saving..." : "Creating...") : (editingId ? "Save Changes" : "Create")}
                   </button>
                 </div>
               </form>
